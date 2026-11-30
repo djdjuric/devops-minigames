@@ -1,22 +1,15 @@
 import { useEffect, useState } from "react";
-import { quizQuestions } from "../data/quiz.js";
-import { sample, shuffle } from "../lib/util.js";
+import { react } from "../lib/fx.js";
+import { buildQuizRun } from "../lib/runs.js";
 import Feedback from "../components/Feedback.jsx";
 import Progress from "../components/Progress.jsx";
 
-const ROUNDS = 10;
 const SECONDS = 20;
 const POINTS = 10;
 
-function buildQuestions() {
-  return sample(quizQuestions, ROUNDS).map((item) => ({
-    ...item,
-    options: shuffle([item.correct, ...item.wrong]),
-  }));
-}
 
 export default function QuizGame({ onFinish }) {
-  const [questions] = useState(buildQuestions);
+  const [questions] = useState(() => buildQuizRun());
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [choice, setChoice] = useState(null);
@@ -38,10 +31,14 @@ export default function QuizGame({ onFinish }) {
     }, 1000);
     return () => clearInterval(id);
   }, [index, answered]);
+  useEffect(() => {
+    if (choice === "") react(false);
+  }, [choice]);
 
   function answer(value) {
     if (answered) return;
     setChoice(value);
+    react(value === question.correct);
     if (value === question.correct) setScore((s) => s + POINTS + Math.floor(left / 5));
   }
 

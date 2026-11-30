@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { matcherPairs } from "../data/matcher.js";
-import { sample, shuffle } from "../lib/util.js";
+import { emitDuck } from "../lib/duckBus.js";
+import { react } from "../lib/fx.js";
+import { buildMatcherRun } from "../lib/runs.js";
+import { play } from "../lib/sound.js";
+import { shuffle } from "../lib/util.js";
 import DocLink from "../components/DocLink.jsx";
+import Points from "../components/Points.jsx";
 
-const PAIRS = 8;
 const POINTS = 10;
 const PENALTY = 3;
 
 export default function MatcherGame({ onFinish }) {
-  const [pairs] = useState(() => sample(matcherPairs, PAIRS));
+  const [pairs] = useState(() => buildMatcherRun());
   const [terms] = useState(() => shuffle(pairs.map((p) => p.term)));
   const [descs] = useState(() => shuffle(pairs.map((p) => p.desc)));
   const [selected, setSelected] = useState(null);
@@ -30,9 +33,12 @@ export default function MatcherGame({ onFinish }) {
     const pair = pairs.find((p) => p.term === selected);
     if (pair.desc === desc) {
       setMatched([...matched, selected]);
+      play("coin");
+      emitDuck("correct");
     } else {
       setMistakes(mistakes + 1);
       setWrong(desc);
+      react(false);
     }
     setSelected(null);
   }
@@ -46,7 +52,7 @@ export default function MatcherGame({ onFinish }) {
           Matched {matched.length} / {pairs.length}
         </span>
         <span>Mistakes: {mistakes}</span>
-        <span>{score} pts</span>
+        <Points value={score} />
       </div>
       <p className="lead">Pick a term, then pick its description.</p>
       <div className="columns">

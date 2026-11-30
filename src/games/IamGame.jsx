@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { iamScenarios } from "../data/iam.js";
-import { shuffle } from "../lib/util.js";
+import { react } from "../lib/fx.js";
+import { buildIamRun } from "../lib/runs.js";
 import Feedback from "../components/Feedback.jsx";
 import Progress from "../components/Progress.jsx";
 
 const POINTS = 10;
 
 export default function IamGame({ onFinish }) {
-  const [scenarios] = useState(() => shuffle(iamScenarios));
+  const [scenarios] = useState(() => buildIamRun());
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [choice, setChoice] = useState(null);
@@ -19,6 +19,7 @@ export default function IamGame({ onFinish }) {
   function answer(value) {
     if (answered) return;
     setChoice(value);
+    react(value === scenario.answer);
     if (value === scenario.answer) setScore((s) => s + POINTS);
   }
 

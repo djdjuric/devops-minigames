@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { generateRounds } from "../lib/cidrRounds.js";
+import { react } from "../lib/fx.js";
 import Feedback from "../components/Feedback.jsx";
 import Progress from "../components/Progress.jsx";
 
@@ -17,6 +18,7 @@ export default function CidrGame({ onFinish }) {
   function answer(value) {
     if (answered) return;
     setChoice(value);
+    react(value === round.answer);
     if (value === round.answer) setScore((s) => s + POINTS);
   }
 

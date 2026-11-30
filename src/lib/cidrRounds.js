@@ -1,4 +1,4 @@
-import { AWS_RESERVED_IPS, smallestPrefixForHosts, usableHosts } from "./cidr.js";
+import { AWS_RESERVED_IPS, contains, formatIp, parseCidr, smallestPrefixForHosts, usableHosts } from "./cidr.js";
 import { pick, sample, shuffle } from "./util.js";
 
 const DOC = "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html";
@@ -54,8 +54,48 @@ function fitRound(rng) {
   };
 }
 
-const generators = [hostsRound, usableRound, fitRound];
+function containsRound(rng) {
+  const octet = pick([4, 8, 12, 20, 32, 40, 64, 100], rng);
+  const prefix = pick([24, 25, 26, 27, 28], rng);
+  const cidr = `10.0.${octet}.0/${prefix}`;
+  const { start, end, size } = parseCidr(cidr);
+  const offset = (limit) => Math.floor(rng() * limit);
+  const inside = formatIp(start + 1 + offset(size - 2));
+  const after = formatIp(end + 1 + offset(Math.min(size, 30)));
+  const before = formatIp(start - 1 - offset(30));
+  const otherVpc = formatIp(start + 2 ** 16 + 1 + offset(size - 2));
+  const options = shuffle([inside, after, before, otherVpc], rng);
+  return {
+    kind: "contains",
+    question: `Which IP address is inside ${cidr}?`,
+    options,
+    answer: options.find((ip) => contains(cidr, `${ip}/32`)),
+    explain: `${cidr} covers ${formatIp(start)} to ${formatIp(end)}, which is ${size} addresses. ${after} is after the end, ${before} is before the start, and ${otherVpc} is in 10.1.0.0/16.`,
+    doc: "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html",
+  };
+}
+
+function splitRound(rng) {
+  const outer = pick([16, 20, 22, 24], rng);
+  const inner = Math.min(28, outer + pick([1, 2, 3, 4, 5, 6], rng));
+  const answer = 2 ** (inner - outer);
+  const wrong = [answer * 2, answer / 2, answer * 4, inner - outer, answer * 8].filter(
+    (n) => Number.isInteger(n) && n >= 1 && n !== answer,
+  );
+  const options = [answer, ...new Set(wrong)].slice(0, 4);
+  return {
+    kind: "split",
+    question: `How many /${inner} subnets fit in a /${outer}?`,
+    options: shuffle(options.map(String), rng),
+    answer: String(answer),
+    explain: `Each extra prefix bit halves the block. Going from /${outer} to /${inner} adds ${inner - outer} bits, so the /${outer} splits into 2^${inner - outer} = ${answer} subnets of /${inner}.`,
+    doc: DOC,
+  };
+}
+
+const generators = [hostsRound, usableRound, fitRound, containsRound, splitRound];
 
 export function generateRounds(count = 10, rng = Math.random) {
-  return Array.from({ length: count }, (_, i) => generators[i % generators.length](rng));
+  const order = shuffle(generators, rng);
+  return Array.from({ length: count }, (_, i) => order[i % order.length](rng));
 }
