@@ -4,11 +4,14 @@ import { emptyProfile, rankFor, starsFor } from "./lib/profile.js";
 import { loadProfile, PROFILE_STORAGE_KEY, recordResult, saveProfile } from "./lib/store.js";
 import Achievements from "./components/Achievements.jsx";
 import Chat from "./components/Chat.jsx";
+import CloudDuck from "./components/CloudDuck.jsx";
 import Hud from "./components/Hud.jsx";
 import Guide from "./components/Guide.jsx";
 import Result from "./components/Result.jsx";
 import Stars from "./components/Stars.jsx";
 import { useDuckScreen } from "./components/DuckContext.jsx";
+import { emitDuck } from "./lib/duckBus.js";
+import { play } from "./lib/sound.js";
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#\/?/, "");
@@ -39,7 +42,11 @@ function Home({ profile }) {
   return (
     <>
       <section className="hero card">
-        <div>
+        <span className="hero-cloud" aria-hidden="true" />
+        <span className="hero-cloud" aria-hidden="true" />
+        <span className="hero-cloud" aria-hidden="true" />
+        <CloudDuck mood="talk" size={96} className="hero-duck" />
+        <div className="hero-text">
           <h2>{firstTime ? "Cloud operations training ground" : `Back on shift, ${rank.name}`}</h2>
           <p>
             {rank.next
@@ -47,16 +54,21 @@ function Home({ profile }) {
               : "You reached the top rank. Chase perfect scores."}
           </p>
         </div>
-        <a className="btn primary" href={`#/${recommended.id}`}>
-          {firstTime ? "Launch first mission:" : "Recommended:"} {recommended.title}
-        </a>
+        <div className="hero-actions">
+          <a className="btn primary" href={`#/${recommended.id}`}>
+            {firstTime ? "Launch first mission:" : "Recommended:"} {recommended.title}
+          </a>
+          <button type="button" className="btn" onClick={() => emitDuck("story")}>
+            Ask CloudDuck for a story
+          </button>
+        </div>
       </section>
       <h2 className="section-title">Mission board</h2>
       <div className="grid">
-        {games.map((game) => {
+        {games.map((game, index) => {
           const stats = profile.games[game.id];
           return (
-            <a key={game.id} className="card game-card" href={`#/${game.id}`}>
+            <a key={game.id} className="card game-card" href={`#/${game.id}`} style={{ "--i": index }}>
               <div className="row between">
                 <span className="badge">{game.badge}</span>
                 {stats ? <Stars count={starsFor(stats.bestPct)} /> : <span className="tag new">New</span>}
@@ -115,6 +127,7 @@ function GameScreen({ game, profile, onResult }) {
       <h2 className="game-title">{game.title}</h2>
       {!started ? (
         <div className="card intro">
+          <CloudDuck mood="think" size={56} className="intro-duck" />
           <span className="cloud-context">{game.context}</span>
           <p className="lead">{game.blurb}</p>
           <h3>How to play</h3>
@@ -132,7 +145,14 @@ function GameScreen({ game, profile, onResult }) {
           </div>
           <div className="row between">
             <span className="muted">{stats ? `Best ${stats.best} pts` : "First time here"}</span>
-            <button className="btn primary" onClick={() => setStarted(true)} autoFocus>
+            <button
+              className="btn primary"
+              onClick={() => {
+                play("whoosh");
+                setStarted(true);
+              }}
+              autoFocus
+            >
               Start mission
             </button>
           </div>
@@ -183,15 +203,17 @@ export default function App() {
         <Hud profile={profile} />
       </header>
       <main>
-        {route === "guide" ? (
-          <Guide />
-        ) : route === "achievements" ? (
-          <Achievements profile={profile} onReset={reset} onImport={replaceProfile} />
-        ) : game ? (
-          <GameScreen key={game.id} game={game} profile={profile} onResult={handleResult} />
-        ) : (
-          <Home profile={profile} />
-        )}
+        <div key={route || "home"} className="screen-enter">
+          {route === "guide" ? (
+            <Guide />
+          ) : route === "achievements" ? (
+            <Achievements profile={profile} onReset={reset} onImport={replaceProfile} />
+          ) : game ? (
+            <GameScreen key={game.id} game={game} profile={profile} onResult={handleResult} />
+          ) : (
+            <Home profile={profile} />
+          )}
+        </div>
       </main>
       <footer>Independent learning game. AWS concepts and names belong to Amazon Web Services; lessons link to official documentation.</footer>
       <Chat />

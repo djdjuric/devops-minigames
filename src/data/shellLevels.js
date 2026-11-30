@@ -19,6 +19,26 @@ function checkoutLogs() {
   return lines;
 }
 
+function billingLogs() {
+  const lines = [];
+  for (let i = 0; i < 120; i++) {
+    const second = String(i % 60).padStart(2, "0");
+    const minute = String(Math.floor(i / 60) + 20).padStart(2, "0");
+    const stamp = `2025-03-05T08:${minute}:${second}Z`;
+    if (i % 19 === 3) {
+      lines.push(`${stamp} ERROR invoice ${7000 + i} rejected: tax service returned 500`);
+    } else if (i % 11 === 6) {
+      lines.push(`${stamp} WARN  slow query on invoices table took ${900 + i}ms`);
+    } else {
+      lines.push(`${stamp} INFO  invoice ${7000 + i} sent to customer ${500 + (i % 17)}`);
+    }
+  }
+  return lines;
+}
+
+const BILLING_LOGS = billingLogs();
+const BILLING_ERRORS = BILLING_LOGS.filter((line) => line.includes(" ERROR ")).length;
+
 export const shellLevels = [
   {
     id: "missing-env",
@@ -165,5 +185,78 @@ export const shellLevels = [
     },
     learned: "A :ro suffix mounts a volume read-only. Databases need write access to their data directory. docker inspect shows RW for each mount.",
     doc: "https://docs.docker.com/engine/storage/bind-mounts/#use-a-read-only-bind-mount",
+  },
+  {
+    id: "after-reboot",
+    title: "Nothing came back after the reboot",
+    topic: "Docker",
+    brief:
+      "The host was rebooted for kernel patches. The shop container did not come back, and the site on port 8080 is down. Nothing in the app or its configuration changed.",
+    goal: "The existing container named shop is running again.",
+    par: 3,
+    images: { "shop:5.0": { port: 8080 } },
+    files: { "maintenance.txt": "Kernel patched and host rebooted at 06:00. No application changes." },
+    containers: [{ name: "shop", image: "shop:5.0", status: "exited", exitCode: 0, ports: [{ host: 8080, container: 8080 }], age: "2 hours", logs: ["Starting shop:5.0", "Listening on :8080", "Received SIGTERM, shutting down"] }],
+    hints: [
+      "docker ps only lists running containers. Add -a to see the stopped ones.",
+      "Exit code 0 and a SIGTERM in the logs mean it stopped cleanly during shutdown. Its configuration is fine.",
+      "docker start shop starts the existing container again with all its original settings.",
+    ],
+    solution: ["docker ps -a", "docker start shop"],
+    isSolved: (state) => Boolean(running(state, "shop")),
+    learned: "Exit code 0 means a clean stop, so there is nothing to recreate. docker start brings the same container back. Add a restart policy such as --restart unless-stopped so it starts on its own after the next reboot.",
+    doc: "https://docs.docker.com/engine/containers/start-containers-automatically/",
+  },
+  {
+    id: "error-count",
+    title: "How bad is it?",
+    topic: "Logs",
+    brief:
+      "Finance says some invoices were never sent this morning. Before you open an incident, find out how many ERROR lines the billing container has logged.",
+    goal: "Submit the number of ERROR lines with: answer <number>",
+    par: 3,
+    answer: true,
+    images: { "billing:1.8": { port: 8081 } },
+    files: {},
+    containers: [{ name: "billing", image: "billing:1.8", status: "running", ports: [{ host: 8081, container: 8081 }], age: "6 hours", logs: BILLING_LOGS }],
+    hints: [
+      "You do not need to count by hand. grep can count matching lines.",
+      "docker logs billing | grep -c ERROR",
+      "Submit only the number that grep -c prints, for example: answer 12",
+    ],
+    solution: ["docker logs billing | grep -c ERROR", `answer ${BILLING_ERRORS}`],
+    isSolved: (state) => (state.answer ?? "").trim() === String(BILLING_ERRORS),
+    learned: "grep -c counts matching lines, which is quicker and more reliable than reading. A count tells you how big a problem is before you decide whether to page anyone.",
+    doc: "https://docs.docker.com/reference/cli/docker/container/logs/",
+  },
+  {
+    id: "two-env",
+    title: "One setting fixed, one to go",
+    topic: "Docker",
+    brief:
+      "The orders container exits on start. orders.env lists the settings it needs. Get it running on port 9090 with both of them set.",
+    goal: "A container named orders is running with DB_HOST and QUEUE_URL set.",
+    par: 5,
+    images: { "orders:3.2": { requiredEnv: ["DB_HOST", "QUEUE_URL"], port: 9090 } },
+    files: {
+      "orders.env": "DB_HOST=db.internal\nQUEUE_URL=amqp://mq.internal:5672",
+      "run-orders.sh": "docker run -d --name orders -p 9090:9090 orders:3.2",
+    },
+    containers: [{ name: "orders", image: "orders:3.2", status: "exited", exitCode: 1, ports: [{ host: 9090, container: 9090 }], age: "3 minutes", logs: ["Starting orders:3.2", "Error: DB_HOST is not set", "Exiting."] }],
+    hints: [
+      "docker logs orders shows the first setting the app is missing. There may be more than one.",
+      "cat orders.env lists every setting the app needs.",
+      "Remove the container and run it again with one -e flag per variable: -e DB_HOST=... -e QUEUE_URL=...",
+    ],
+    solution: [
+      "docker rm orders",
+      "docker run -d --name orders -p 9090:9090 -e DB_HOST=db.internal -e QUEUE_URL=amqp://mq.internal:5672 orders:3.2",
+    ],
+    isSolved: (state) => {
+      const orders = running(state, "orders");
+      return Boolean(orders?.env.DB_HOST && orders?.env.QUEUE_URL);
+    },
+    learned: "Apps often report only the first missing setting, so fixing one error can reveal the next. Check the full list of required settings and pass each one with its own -e flag.",
+    doc: "https://docs.docker.com/reference/cli/docker/container/run/#env",
   },
 ];

@@ -249,4 +249,165 @@ export const k8sLevels = [
       },
     ],
   },
+  {
+    id: "image-pull",
+    title: "The image that never arrives",
+    brief: "payments:v2.3.1 was rolled out ten minutes ago, but the new Pods never start. The old ReplicaSet is still serving. Find out why the new Pods are stuck and finish the release.",
+    concepts: ["images", "ImagePullBackOff", "rollouts"],
+    hints: ["Pod events explain why a container never started.", "ErrImagePull with 'not found' means the registry has no image with that exact name and tag."],
+    learned: "ImagePullBackOff means the kubelet cannot pull the image. The Pod events name the exact reference it tried, so compare it character by character with the tag in the registry and fix the Deployment spec.",
+    doc: "https://kubernetes.io/docs/concepts/containers/images/",
+    steps: [
+      {
+        id: "diagnose-pull",
+        prompt: "Two new Pods show ImagePullBackOff. Where do you look first?",
+        scene: {
+          status: "Rollout stuck", traffic: "700 req/s", errorRate: "0.3%", latency: "130 ms", version: "payments:v2.3.0 → v2.3.l",
+          pods: [pod("payments-5b1-a", "v2.3.0", "Ready"), pod("payments-5b1-b", "v2.3.0", "Ready"), pod("payments-8e4-a", "v2.3.l", "ImagePullBackOff")],
+          events: ["Rollout progress: 0/3 new replicas available", "Back-off pulling image"],
+        },
+        actions: [
+          action("describe-pull", "Run kubectl describe pod on a stuck Pod and read its events", true, "The events say: Failed to pull image registry.example.com/payments:v2.3.l: manifest unknown. The tag ends in a lowercase l instead of a 1.", {
+            events: ["Failed to pull image \"registry.example.com/payments:v2.3.l\": not found", "Registry tags: v2.3.0, v2.3.1"],
+          }),
+          action("restart-nodes", "Reboot the worker nodes to reset the container runtime", false, "The nodes pull other images fine. Rebooting them only moves the healthy v2.3.0 Pods and risks the traffic they serve.", {
+            status: "Degraded", errorRate: "4%", events: ["node-a NotReady", "Back-off pulling image"],
+          }),
+          action("scale-up", "Scale the Deployment to 6 replicas so more Pods try", false, "Every new Pod uses the same broken image reference, so you only get more Pods in ImagePullBackOff.", {
+            events: ["4 Pods in ImagePullBackOff"],
+          }),
+        ],
+      },
+      {
+        id: "fix-tag",
+        prompt: "The image reference has a typo. What is the safe fix?",
+        scene: {
+          status: "Root cause found", traffic: "700 req/s", errorRate: "0.3%", latency: "130 ms", version: "payments:v2.3.0 → v2.3.l",
+          pods: [pod("payments-5b1-a", "v2.3.0", "Ready"), pod("payments-5b1-b", "v2.3.0", "Ready"), pod("payments-8e4-a", "v2.3.l", "ImagePullBackOff")],
+          events: ["Deployment image: payments:v2.3.l", "Registry tag: payments:v2.3.1"],
+        },
+        actions: [
+          action("set-image", "Update the Deployment image to payments:v2.3.1 and let the rollout continue", true, "A new ReplicaSet pulls the correct tag, the Pods become Ready, and the rollout finishes without downtime.", {
+            status: "Healthy", version: "payments:v2.3.1",
+            pods: [pod("payments-c71-a", "v2.3.1", "Ready"), pod("payments-c71-b", "v2.3.1", "Ready"), pod("payments-c71-c", "v2.3.1", "Ready")],
+            events: ["Successfully pulled image payments:v2.3.1", "deployment/payments successfully rolled out"],
+          }),
+          action("pull-never", "Set imagePullPolicy: Never so the kubelet stops trying", false, "Never only uses an image already on the node. The typo tag exists nowhere, so the Pods fail with ErrImageNeverPull instead.", {
+            pods: [pod("payments-5b1-a", "v2.3.0", "Ready"), pod("payments-5b1-b", "v2.3.0", "Ready"), pod("payments-8e4-a", "v2.3.l", "ErrImageNeverPull")],
+            events: ["Container image not present with pull policy of Never"],
+          }),
+          action("retag-latest", "Push the build as latest and point the Deployment at latest", false, "latest is mutable, so you can no longer tell which build is running or roll back to an exact version.", {
+            status: "Untraceable release", version: "payments:latest", events: ["Warning: mutable image tag in production"],
+          }),
+        ],
+      },
+    ],
+  },
+  {
+    id: "startup-probe",
+    title: "Killed before it could start",
+    brief: "The ledger service needs about 90 seconds to load its cache at startup. Since the last change its Pods restart over and over and never become Ready.",
+    concepts: ["liveness probes", "startup probes", "CrashLoopBackOff"],
+    hints: ["Compare how long the app needs to start with how long the liveness probe waits.", "A startupProbe holds off liveness checks until the app has started once."],
+    learned: "A liveness probe that fires before a slow app finishes starting will kill it in a loop. A startupProbe gives the app a long first start, and the liveness probe takes over after it succeeds.",
+    doc: "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/#define-startup-probes",
+    steps: [
+      {
+        id: "read-restarts",
+        prompt: "Pods are in CrashLoopBackOff with many restarts. What evidence do you gather?",
+        scene: {
+          status: "Restart loop", traffic: "300 req/s", errorRate: "100%", latency: "n/a", version: "ledger:v4",
+          pods: [pod("ledger-a", "v4", "CrashLoopBackOff"), pod("ledger-b", "v4", "CrashLoopBackOff"), pod("ledger-c", "v4", "Starting")],
+          events: ["Back-off restarting failed container", "Restarts: 9"],
+        },
+        actions: [
+          action("events-probes", "Read the Pod events and compare the probe timing with the startup logs", true, "Events show 'Liveness probe failed: connection refused' about 40 seconds after each start. The logs show the cache loads in about 90 seconds.", {
+            events: ["Liveness probe failed: connection refused", "Container ledger failed liveness probe, will be restarted", "livenessProbe: initialDelaySeconds 10, periodSeconds 10, failureThreshold 3"],
+          }),
+          action("memory", "Double the memory limit; restarts usually mean OOM", false, "The last state is a probe kill, not OOMKilled. More memory does not change when the probe gives up.", {
+            events: ["Last State: Terminated, Reason: Error", "Liveness probe failed: connection refused"],
+          }),
+          action("scale-ledger", "Scale to 10 replicas so some Pods survive", false, "Every replica runs the same probe settings, so every replica is killed at the same point.", {
+            pods: [pod("ledger-a", "v4", "CrashLoopBackOff"), pod("ledger-b", "v4", "CrashLoopBackOff"), pod("ledger-c", "v4", "CrashLoopBackOff")],
+            events: ["10 Pods in CrashLoopBackOff"],
+          }),
+        ],
+      },
+      {
+        id: "fix-probe",
+        prompt: "The liveness probe gives up after about 40 seconds, but startup takes 90. How do you fix it?",
+        scene: {
+          status: "Root cause found", traffic: "300 req/s", errorRate: "100%", latency: "n/a", version: "ledger:v4",
+          pods: [pod("ledger-a", "v4", "CrashLoopBackOff"), pod("ledger-b", "v4", "CrashLoopBackOff"), pod("ledger-c", "v4", "Starting")],
+          events: ["Startup time: about 90 s", "Liveness budget: about 40 s"],
+        },
+        actions: [
+          action("add-startup", "Add a startupProbe on the same endpoint with failureThreshold 30 and periodSeconds 10", true, "The app gets up to 300 seconds for its first start. Once the startupProbe succeeds, the liveness probe takes over with its normal settings.", {
+            status: "Healthy", errorRate: "0.1%", latency: "85 ms",
+            pods: [pod("ledger-a", "v4", "Ready"), pod("ledger-b", "v4", "Ready"), pod("ledger-c", "v4", "Ready")],
+            events: ["Startup probe succeeded after 92 s", "Liveness probe active"],
+          }),
+          action("drop-liveness", "Delete the liveness probe entirely", false, "The restart loop stops, but a deadlocked process will now stay up forever because nothing checks it.", {
+            status: "Running without health checks", events: ["Warning: no liveness probe configured"],
+          }),
+          action("readiness-only", "Add a readiness probe with a long delay and keep the liveness probe as it is", false, "Readiness only controls traffic. The liveness probe still kills the container at 40 seconds.", {
+            events: ["Liveness probe failed: connection refused", "Container ledger failed liveness probe, will be restarted"],
+          }),
+        ],
+      },
+    ],
+  },
+  {
+    id: "pending-cpu",
+    title: "Pods that never get a node",
+    brief: "A new reports Deployment was applied an hour ago. All its Pods are still Pending, while the cluster has plenty of spare capacity for the other teams.",
+    concepts: ["scheduling", "resource requests", "Pending Pods"],
+    hints: ["The scheduler explains in the Pod events why no node fits.", "Compare the CPU request with what one node can allocate."],
+    learned: "The scheduler places a Pod only on a node whose allocatable resources cover its requests. A request larger than any node keeps the Pod Pending forever, so set requests from measured usage.",
+    doc: "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    steps: [
+      {
+        id: "why-pending",
+        prompt: "Every reports Pod is Pending. What do you check?",
+        scene: {
+          status: "Not scheduled", traffic: "0 req/s", errorRate: "n/a", latency: "n/a", version: "reports:v1",
+          pods: [pod("reports-a", "v1", "Pending", "unscheduled"), pod("reports-b", "v1", "Pending", "unscheduled")],
+          events: ["Pods Pending for 58 minutes", "Cluster CPU usage: 41%"],
+        },
+        actions: [
+          action("describe-pending", "Describe a Pending Pod and compare its requests with node allocatable", true, "The event says '0/3 nodes are available: 3 Insufficient cpu'. The Pod requests 8 CPUs, but each node can allocate only 3.8.", {
+            events: ["0/3 nodes are available: 3 Insufficient cpu", "requests.cpu: 8", "node allocatable cpu: 3800m"],
+          }),
+          action("restart-scheduler", "Restart the kube-scheduler", false, "The scheduler is working. It reports on every attempt that no node fits the request.", {
+            events: ["kube-scheduler restarted", "0/3 nodes are available: 3 Insufficient cpu"],
+          }),
+          action("wait-pending", "Wait; the scheduler will find room eventually", false, "No node can ever satisfy an 8 CPU request, so waiting changes nothing.", {
+            events: ["Pods Pending for 90 minutes"],
+          }),
+        ],
+      },
+      {
+        id: "fix-requests",
+        prompt: "The manifest says cpu: 8 where the team meant 800m. Load tests show about 600m per Pod. What do you change?",
+        scene: {
+          status: "Root cause found", traffic: "0 req/s", errorRate: "n/a", latency: "n/a", version: "reports:v1",
+          pods: [pod("reports-a", "v1", "Pending", "unscheduled"), pod("reports-b", "v1", "Pending", "unscheduled")],
+          events: ["requests.cpu: 8", "Measured usage: about 600m"],
+        },
+        actions: [
+          action("right-size", "Set the CPU request to 800m based on the measured usage and roll out", true, "Both Pods fit on existing nodes, get scheduled, and become Ready.", {
+            status: "Healthy", traffic: "40 req/s", errorRate: "0.1%", latency: "210 ms",
+            pods: [pod("reports-a", "v1", "Ready", "node-a"), pod("reports-b", "v1", "Ready", "node-b")],
+            events: ["Successfully assigned reports-a to node-a", "Successfully assigned reports-b to node-b"],
+          }),
+          action("big-nodes", "Add a node group with 16 CPU nodes so the Pods fit", false, "That pays for large nodes to satisfy a typo. Each Pod would reserve 8 CPUs and use less than one.", {
+            status: "Over-provisioned", events: ["New node group: 16 vCPU", "Reserved CPU 13x higher than usage"],
+          }),
+          action("no-requests", "Remove the resources section so the scheduler ignores CPU", false, "Pods with no requests become BestEffort. They can land on busy nodes and are the first to be evicted under pressure.", {
+            status: "BestEffort Pods", events: ["QoS class: BestEffort"],
+          }),
+        ],
+      },
+    ],
+  },
 ];

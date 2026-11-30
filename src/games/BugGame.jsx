@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { bugSnippets } from "../data/bugs.js";
-import { shuffle } from "../lib/util.js";
+import { react } from "../lib/fx.js";
+import { buildBugRun } from "../lib/runs.js";
 import Feedback from "../components/Feedback.jsx";
 import Progress from "../components/Progress.jsx";
 
 const POINTS = 10;
 
 export default function BugGame({ onFinish }) {
-  const [snippets] = useState(() => shuffle(bugSnippets));
+  const [snippets] = useState(() => buildBugRun());
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [choice, setChoice] = useState(null);
@@ -18,6 +18,7 @@ export default function BugGame({ onFinish }) {
   function answer(line) {
     if (answered) return;
     setChoice(line);
+    react(line === snippet.bug);
     if (line === snippet.bug) setScore((s) => s + POINTS);
   }
 

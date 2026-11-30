@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
+import { emitDuck } from "../lib/duckBus.js";
+import { celebrate } from "../lib/fx.js";
 import { starsFor } from "../lib/profile.js";
+import { play } from "../lib/sound.js";
+import Confetti from "./Confetti.jsx";
 import Stars from "./Stars.jsx";
 
 function CountUp({ to }) {
@@ -25,10 +29,17 @@ export default function Result({ outcome, score, max, onReplay, onHome }) {
     const id = setTimeout(() => setBarWidth(rankAfter.progress), 50);
     return () => clearTimeout(id);
   }, [rankAfter.progress]);
+  useEffect(() => {
+    celebrate(pct);
+    const stars = starsFor(pct);
+    for (let i = 0; i < stars; i++) play("star", { delay: i * 220 });
+    if (pct >= 90) play("fanfare", { delay: stars * 220 });
+  }, [pct]);
   const verdict = pct >= 90 ? "Production ready" : pct >= 60 ? "Solid, keep practising" : "Time to read some docs";
 
   return (
     <div className="card result">
+      {(pct >= 90 || isNewBest) && <Confetti />}
       <h2>{verdict}</h2>
       <Stars count={starsFor(pct)} />
       <p className="big">
@@ -72,6 +83,9 @@ export default function Result({ outcome, score, max, onReplay, onHome }) {
         </button>
         <button className="btn" onClick={onHome}>
           All games
+        </button>
+        <button className="btn" onClick={() => emitDuck("story")}>
+          Hear a CloudDuck story
         </button>
       </div>
     </div>

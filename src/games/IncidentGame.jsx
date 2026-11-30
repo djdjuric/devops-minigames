@@ -1,26 +1,29 @@
 import { useState } from "react";
-import { incidents } from "../data/incidents.js";
+import { react } from "../lib/fx.js";
+import { buildIncidentRun } from "../lib/runs.js";
 import Feedback from "../components/Feedback.jsx";
 import Progress from "../components/Progress.jsx";
 
 const POINTS = 10;
-const total = incidents.reduce((n, i) => n + i.steps.length, 0);
 
 export default function IncidentGame({ onFinish }) {
+  const [run] = useState(() => buildIncidentRun());
+  const total = run.reduce((n, i) => n + i.steps.length, 0);
   const [incidentIndex, setIncidentIndex] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
   const [done, setDone] = useState(0);
   const [score, setScore] = useState(0);
   const [choice, setChoice] = useState(null);
 
-  const incident = incidents[incidentIndex];
+  const incident = run[incidentIndex];
   const step = incident.steps[stepIndex];
   const answered = choice !== null;
-  const isLast = incidentIndex + 1 >= incidents.length && stepIndex + 1 >= incident.steps.length;
+  const isLast = incidentIndex + 1 >= run.length && stepIndex + 1 >= incident.steps.length;
 
   function answer(option) {
     if (answered) return;
     setChoice(option);
+    react(option.good);
     setDone(done + 1);
     if (option.good) setScore(score + POINTS);
   }

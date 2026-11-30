@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import App from "../src/App.jsx";
@@ -74,5 +74,32 @@ describe("mission control", () => {
     await user.click(screen.getByRole("button", { name: "Explain it" }));
     expect(await screen.findByRole("region", { name: "Chat with the Duck" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByText(/Choose a cloud operations mission, earn XP/).length).toBeGreaterThan(0));
+  });
+  test("sound toggle switches off and remembers the choice", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Sound on" }));
+    expect(screen.getByRole("button", { name: "Sound off" })).toBeInTheDocument();
+    expect(localStorage.getItem("devops-minigames:sound")).toBe("off");
+    await user.click(screen.getByRole("button", { name: "Sound off" }));
+    expect(screen.getByRole("button", { name: "Sound on" })).toBeInTheDocument();
+  });
+  test("CloudDuck tells a story page by page", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Tell me a story" }));
+    const story = await screen.findByRole("region", { name: "CloudDuck story" });
+    expect(within(story).getByRole("heading")).toBeInTheDocument();
+    expect(within(story).getByText(/Page 1 of/)).toBeInTheDocument();
+    await user.click(within(story).getByRole("button", { name: "Next page" }));
+    expect(within(story).getByText(/Page 2 of/)).toBeInTheDocument();
+    while (within(story).queryByRole("button", { name: "Next page" })) {
+      await user.click(within(story).getByRole("button", { name: "Next page" }));
+    }
+    expect(within(story).getByRole("button", { name: "Back to chat" })).toBeInTheDocument();
+    expect(within(story).getByText(/Moral:/)).toBeInTheDocument();
+    await user.click(within(story).getByRole("button", { name: "Back to chat" }));
+    expect(screen.queryByRole("region", { name: "CloudDuck story" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Chat with the Duck" })).toBeInTheDocument();
   });
 });

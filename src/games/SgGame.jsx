@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDuckScreen } from "../components/DuckContext.jsx";
-import { sgLevels } from "../data/sgLevels.js";
+import { react } from "../lib/fx.js";
+import { buildSgRun } from "../lib/runs.js";
 import { allCorrect, PROTOCOLS, ruleError, runTraffic } from "../lib/sg.js";
 import DocLink from "../components/DocLink.jsx";
 import Points from "../components/Points.jsx";
@@ -112,6 +113,7 @@ function Level({ level, index, total, score, onDone }) {
   useEffect(() => {
     if (phase !== "running" || revealed < level.packets.length) return undefined;
     const timer = setTimeout(() => {
+      react(allCorrect(results));
       if (allCorrect(results)) {
         setOutcome({ points: Math.max(10, MAX_PER_LEVEL - failedRuns * 15 - hintsUsed * 20), skipped: false });
       } else {
@@ -236,18 +238,19 @@ function Level({ level, index, total, score, onDone }) {
 }
 
 export default function SgGame({ onFinish }) {
+  const [levels] = useState(() => buildSgRun());
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
 
   function done(points) {
     const next = score + points;
-    if (index + 1 >= sgLevels.length) {
-      onFinish(next, sgLevels.length * MAX_PER_LEVEL);
+    if (index + 1 >= levels.length) {
+      onFinish(next, levels.length * MAX_PER_LEVEL);
       return;
     }
     setScore(next);
     setIndex(index + 1);
   }
 
-  return <Level key={sgLevels[index].id} level={sgLevels[index]} index={index} total={sgLevels.length} score={score} onDone={done} />;
+  return <Level key={levels[index].id} level={levels[index]} index={index} total={levels.length} score={score} onDone={done} />;
 }

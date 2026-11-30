@@ -12,7 +12,7 @@ import {
 } from "../src/lib/k8sSim.js";
 
 test("every Kubernetes scenario has valid steps and exactly one safe action", () => {
-  assert.equal(k8sLevels.length, 6);
+  assert.equal(k8sLevels.length, 9);
   for (const level of k8sLevels) {
     assert.equal(level.steps.length, 2, level.id);
     assert.ok(level.doc.startsWith("https://"));

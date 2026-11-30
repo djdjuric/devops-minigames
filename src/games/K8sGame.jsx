@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useDuckScreen } from "../components/DuckContext.jsx";
 import DocLink from "../components/DocLink.jsx";
 import Points from "../components/Points.jsx";
-import { k8sLevels } from "../data/k8sLevels.js";
+import { react } from "../lib/fx.js";
+import { buildK8sRun } from "../lib/runs.js";
 import {
   chooseAction,
   continueMission,
@@ -85,6 +86,8 @@ function Level({ level, index, total, score, onDone }) {
   });
 
   function select(actionId) {
+    const action = step.actions.find((candidate) => candidate.id === actionId);
+    if (action && !state.selection) react(action.good);
     setState((current) => chooseAction(level, current, actionId));
   }
 
@@ -167,17 +170,18 @@ function Level({ level, index, total, score, onDone }) {
 }
 
 export default function K8sGame({ onFinish }) {
+  const [levels] = useState(() => buildK8sRun());
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
 
   function done(points) {
     const next = score + points;
-    if (index + 1 >= k8sLevels.length) onFinish(next, k8sLevels.length * 100);
+    if (index + 1 >= levels.length) onFinish(next, levels.length * 100);
     else {
       setScore(next);
       setIndex((value) => value + 1);
     }
   }
 
-  return <Level key={k8sLevels[index].id} level={k8sLevels[index]} index={index} total={k8sLevels.length} score={score} onDone={done} />;
+  return <Level key={levels[index].id} level={levels[index]} index={index} total={levels.length} score={score} onDone={done} />;
 }

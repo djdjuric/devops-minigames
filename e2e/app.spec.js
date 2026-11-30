@@ -74,8 +74,32 @@ test("Container Task Lab supports a complete debugging interaction", async ({ pa
   await expect(page.getByText(/Fixed! \+/)).toBeVisible();
 });
 
+test("CloudDuck tells a story from the speech bubble", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tell me a story" }).click();
+  const story = page.getByRole("region", { name: "CloudDuck story" });
+  await expect(story).toBeVisible();
+  await expect(story.getByRole("heading")).toBeVisible();
+  await expect(story.getByText(/Page 1 of/)).toBeVisible();
+  await story.getByRole("button", { name: "Next page" }).click();
+  await expect(story.getByText(/Page 2 of/)).toBeVisible();
+  while (await story.getByRole("button", { name: "Next page" }).count()) {
+    await story.getByRole("button", { name: "Next page" }).click();
+  }
+  await expect(story.getByRole("link", { name: "Read the docs" })).toBeVisible();
+  await story.getByRole("button", { name: "Back to chat" }).click();
+  await expect(page.getByLabel("Your message")).toBeVisible();
+});
+test("story panel has no serious accessibility violations", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask CloudDuck for a story" }).click();
+  await expect(page.getByRole("region", { name: "CloudDuck story" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  const serious = results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact));
+  expect(serious, serious.map((v) => `${v.id}: ${v.help}`).join(", ")).toEqual([]);
+});
 test("current pages have no serious accessibility violations", async ({ page }) => {
-  for (const route of ["/", "/#/guide", "/#/achievements", "/#/k8s", "/#/shell", "/#/sg"]) {
+  for (const route of ["/", "/#/guide", "/#/achievements", "/#/k8s", "/#/shell", "/#/sg", "/#/quiz", "/#/incident"]) {
     await page.goto(route);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     const serious = results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact));

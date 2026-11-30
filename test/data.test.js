@@ -5,6 +5,7 @@ import { matcherPairs } from "../src/data/matcher.js";
 import { incidents } from "../src/data/incidents.js";
 import { bugSnippets } from "../src/data/bugs.js";
 import { quizQuestions } from "../src/data/quiz.js";
+import { stories } from "../src/data/stories.js";
 
 const isDoc = (url) => typeof url === "string" && url.startsWith("https://");
 
@@ -47,5 +48,41 @@ test("quiz questions have unique options and the correct one is not duplicated",
     assert.equal(new Set(all).size, all.length, q.q);
     assert.equal(q.wrong.length, 3, q.q);
     assert.ok(isDoc(q.doc));
+  }
+});
+
+test("content pools are large enough for varied replays", () => {
+  assert.ok(quizQuestions.length >= 45, `quiz has ${quizQuestions.length}`);
+  assert.ok(matcherPairs.length >= 40, `matcher has ${matcherPairs.length}`);
+  assert.ok(iamScenarios.length >= 18, `iam has ${iamScenarios.length}`);
+  assert.ok(bugSnippets.length >= 18, `bugs has ${bugSnippets.length}`);
+  assert.ok(incidents.length >= 8, `incidents has ${incidents.length}`);
+});
+
+test("incidents have unique ids and exactly three steps of three options", () => {
+  assert.equal(new Set(incidents.map((i) => i.id)).size, incidents.length);
+  for (const incident of incidents) {
+    assert.ok(incident.title && incident.topic && incident.intro, incident.id);
+    assert.equal(incident.steps.length, 3, incident.id);
+    for (const step of incident.steps) {
+      assert.ok(step.prompt && Array.isArray(step.logs), incident.id);
+      assert.equal(step.options.length, 3, `${incident.id}: ${step.prompt}`);
+    }
+  }
+});
+
+test("quiz question texts are unique", () => {
+  assert.equal(new Set(quizQuestions.map((q) => q.q)).size, quizQuestions.length);
+  assert.ok(quizQuestions.every((q) => q.explain && q.topic));
+});
+
+test("stories are well formed", () => {
+  assert.equal(new Set(stories.map((s) => s.id)).size, stories.length);
+  for (const story of stories) {
+    assert.ok(story.title, story.id);
+    assert.ok(story.pages.length >= 2, story.id);
+    assert.ok(story.pages.every((page) => page.trim().length > 0), story.id);
+    assert.ok(story.moral, story.id);
+    assert.ok(isDoc(story.doc), story.id);
   }
 });

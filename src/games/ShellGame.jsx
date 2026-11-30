@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useDuckScreen } from "../components/DuckContext.jsx";
-import { shellLevels } from "../data/shellLevels.js";
+import { react } from "../lib/fx.js";
+import { buildShellRun } from "../lib/runs.js";
 import { createSession, levelScore } from "../lib/shell/session.js";
 import DocLink from "../components/DocLink.jsx";
 import Points from "../components/Points.jsx";
@@ -21,7 +22,9 @@ function Level({ level, index, total, score, onDone }) {
       ...(result.clear ? [] : [{ text: `$ ${command}`, kind: "cmd" }]),
       ...result.lines,
     ]);
+    if (level.answer && !result.solved && /^answer\s+\S/.test(command.trim())) react(false);
     if (result.solved && !outcome) {
+      react(true);
       setOutcome({ points: levelScore(session, level.par), skipped: false });
     }
   }
@@ -81,13 +84,14 @@ function Level({ level, index, total, score, onDone }) {
 }
 
 export default function ShellGame({ onFinish }) {
+  const [levels] = useState(() => buildShellRun());
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
 
   function done(points) {
     const total = score + points;
-    if (index + 1 >= shellLevels.length) {
-      onFinish(total, shellLevels.length * MAX_PER_LEVEL);
+    if (index + 1 >= levels.length) {
+      onFinish(total, levels.length * MAX_PER_LEVEL);
       return;
     }
     setScore(total);
@@ -95,6 +99,6 @@ export default function ShellGame({ onFinish }) {
   }
 
   return (
-    <Level key={shellLevels[index].id} level={shellLevels[index]} index={index} total={shellLevels.length} score={score} onDone={done} />
+    <Level key={levels[index].id} level={levels[index]} index={index} total={levels.length} score={score} onDone={done} />
   );
 }

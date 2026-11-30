@@ -311,7 +311,7 @@ header::after { content: ""; position: absolute; left: 1.1rem; bottom: -1px; wid
 .workload-pod small { color: var(--muted); }
 .workload-pod.ready { border-color: #238636; }
 .workload-pod.starting, .workload-pod.pending { border-color: var(--warn); }
-.workload-pod.notready, .workload-pod.oomkilled { border-color: var(--bad); }
+.workload-pod.notready, .workload-pod.oomkilled, .workload-pod.crashloopbackoff, .workload-pod.imagepullbackoff, .workload-pod.errimageneverpull { border-color: var(--bad); }
 .workload-map.changing .workload-pod { animation: podchange .6s; }
 .ops-evidence { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .ops-evidence .card { margin-bottom: 0; }
@@ -357,3 +357,99 @@ header::after { content: ""; position: absolute; left: 1.1rem; bottom: -1px; wid
   .duck-bubble.speaking, .duck-avatar.speaking, .duck-avatar.speaking .duck-bill, .duck-mini.speaking .duck-bill { animation: none; }
 }
 @keyframes duck-bubble-in { from { transform: translateY(8px) scale(.97); } to { transform: translateY(0) scale(1); } }
+/* CloudDuck mascot, stories, sound toggle and motion */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.typing::after { content: ""; display: inline-block; width: .45ch; height: 1em; margin-left: 2px; vertical-align: text-bottom; background: currentColor; animation: caret-blink .8s steps(1) infinite; }
+@keyframes caret-blink { 50% { opacity: 0; } }
+.cloudduck { display: block; flex: none; overflow: visible; }
+.cloudduck g, .cloudduck path, .cloudduck ellipse, .cloudduck circle, .cloudduck rect { transform-box: fill-box; transform-origin: center; }
+.cloudduck .cd-cloud { fill: #eef4ff; opacity: .95; }
+.cloudduck .cd-body, .cloudduck .cd-head, .cloudduck .cd-tail { fill: #ffd54a; }
+.cloudduck .cd-wing { fill: #f0b429; }
+.cloudduck .cd-bill-top { fill: #ff9f43; }
+.cloudduck .cd-bill-bottom { fill: #e07b24; }
+.cloudduck .cd-eye-white { fill: #ffffff; }
+.cloudduck .cd-pupil { fill: #111111; }
+.cloudduck .cd-glint { fill: #ffffff; }
+.cloudduck .cd-cheek { fill: #ff8f8f; opacity: .55; }
+.cloudduck .cd-brow { fill: none; stroke: #6b4a00; stroke-width: 2; stroke-linecap: round; }
+.cloudduck .cd-hat { fill: var(--cloud-orange); }
+.cloudduck .cd-hat .cd-hat-stripe { fill: #ffbf5c; }
+.cloudduck .cd-sweat { fill: #7cc4ff; }
+.cloudduck .cd-sparkles { fill: #ffd54a; }
+.cloudduck .cd-think { fill: #e6edf3; }
+.cloudduck .cd-sparkles, .cloudduck .cd-think, .cloudduck .cd-sweat { opacity: 0; transition: opacity .2s; }
+.cloudduck.mood-happy .cd-sparkles, .cloudduck.mood-party .cd-sparkles, .cloudduck.mood-think .cd-think, .cloudduck.mood-sad .cd-sweat { opacity: 1; }
+.cloudduck .cd-body-group { animation: cd-float 3s ease-in-out infinite; }
+.cloudduck .cd-cloud { animation: cd-cloud 4s ease-in-out infinite; }
+.cloudduck .cd-eye { animation: cd-blink 4.5s infinite; }
+.cloudduck.mood-talk .cd-bill-bottom { animation: cd-flap .22s ease-in-out infinite alternate; }
+.cloudduck.mood-happy .cd-body-group { animation: cd-hop .45s ease-out 3; }
+.cloudduck.mood-happy .cd-sparkles, .cloudduck.mood-party .cd-sparkles { animation: cd-twinkle .6s ease-in-out infinite alternate; }
+.cloudduck.mood-sad .cd-head-group { animation: cd-droop .5s ease-out forwards; }
+.cloudduck.mood-sad .cd-sweat { animation: cd-sweat 1.2s ease-in infinite; }
+.cloudduck.mood-party .cd-body-group { animation: cd-party .9s ease-in-out 2; }
+.cloudduck.mood-think .cd-think circle { animation: cd-think 1.2s ease-in-out infinite; }
+.cloudduck.mood-think .cd-think circle:nth-child(2) { animation-delay: .2s; }
+.cloudduck.mood-think .cd-think circle:nth-child(3) { animation-delay: .4s; }
+@keyframes cd-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes cd-cloud { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(1.5px); } }
+@keyframes cd-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes cd-flap { from { transform: translateY(0) rotate(0); } to { transform: translateY(2.5px) rotate(6deg); } }
+@keyframes cd-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-9px) scale(1.02, .98); } 70% { transform: translateY(0) scale(1.04, .96); } }
+@keyframes cd-twinkle { from { transform: scale(.7); opacity: .6; } to { transform: scale(1.15); opacity: 1; } }
+@keyframes cd-droop { to { transform: translateY(3px) rotate(10deg); } }
+@keyframes cd-sweat { 0% { transform: translateY(-2px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(6px); opacity: 0; } }
+@keyframes cd-party { 0% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-10px) rotate(-12deg); } 60% { transform: translateY(-10px) rotate(12deg); } 100% { transform: translateY(0) rotate(0); } }
+@keyframes cd-think { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.duck-avatar { padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; filter: drop-shadow(0 8px 14px #000a); }
+.duck-avatar .cloudduck { width: 100%; height: 100%; }
+.duck-avatar:focus-visible { outline: 2px solid var(--cloud-orange); outline-offset: 3px; }
+.duck-label { white-space: nowrap; }
+.chat-identity .cloudduck { width: 32px; height: 32px; }
+.bubble-actions { display: flex; flex-wrap: wrap; gap: .35rem .9rem; }
+.duck-story { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; padding: .9rem; background: linear-gradient(160deg, #1b2436, #161b22); animation: story-in .3s ease-out; }
+.duck-story h3 { margin: 0; color: var(--cloud-orange); font-size: 1rem; }
+.duck-story-page { min-height: 6.5em; margin: 0; padding: .7rem .8rem; background: #fff8dc; color: #221a00; border: 2px solid var(--cloud-orange); border-radius: 12px 12px 12px 4px; font-size: .92rem; line-height: 1.45; }
+.duck-story-count { margin: 0; color: var(--muted); font-size: .78rem; }
+.duck-story-moral { margin: 0; font-size: .88rem; }
+.duck-story-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .2rem; }
+@keyframes story-in { from { transform: translateY(6px); } to { transform: translateY(0); } }
+.sound-toggle { font: inherit; font-size: .85rem; cursor: pointer; }
+.sound-toggle:hover { border-color: var(--warn); }
+.hero { position: relative; overflow: hidden; }
+.hero::before { flex-basis: 100%; position: relative; z-index: 1; }
+.hero-duck { position: relative; z-index: 1; }
+.hero-text { position: relative; z-index: 1; flex: 1 1 220px; min-width: 0; }
+.hero-actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.hero-cloud { position: absolute; z-index: 0; width: 120px; height: 34px; border-radius: 999px; background: #ffffff; opacity: .05; pointer-events: none; animation: hero-drift 18s ease-in-out infinite alternate; }
+.hero-cloud::before, .hero-cloud::after { content: ""; position: absolute; bottom: 10px; border-radius: 50%; background: inherit; }
+.hero-cloud::before { left: 18px; width: 46px; height: 46px; }
+.hero-cloud::after { left: 52px; width: 36px; height: 36px; }
+.hero-cloud:nth-of-type(1) { top: 18%; left: 8%; }
+.hero-cloud:nth-of-type(2) { top: 58%; left: 46%; transform: scale(.8); animation-duration: 24s; animation-delay: -6s; }
+.hero-cloud:nth-of-type(3) { top: 10%; right: 6%; transform: scale(.65); animation-duration: 21s; animation-delay: -12s; }
+@keyframes hero-drift { from { translate: -24px 0; } to { translate: 24px 0; } }
+.intro-duck { float: right; margin: 0 0 .5rem .8rem; }
+.screen-enter { animation: screen-enter .35s ease-out; }
+@keyframes screen-enter { from { transform: translateY(10px); } to { transform: translateY(0); } }
+.grid .game-card { animation: card-in .4s ease-out backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+@keyframes card-in { from { transform: translateY(12px) scale(.98); } to { transform: translateY(0) scale(1); } }
+.btn, .option, .chat-quick button, .text-button { transition: transform .1s ease-out, border-color .15s, background-color .15s; }
+.btn:active:not(:disabled), .chat-quick button:active, .text-button:active { transform: scale(.96); }
+.confetti { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+.confetti span { position: absolute; top: -16px; left: var(--x); width: 8px; height: 14px; border-radius: 2px; background: var(--c); opacity: 0; animation: confetti-fall 2.6s ease-in var(--d) forwards; }
+.confetti span:nth-child(3n) { width: 10px; height: 10px; border-radius: 50%; }
+.confetti span:nth-child(4n) { animation-duration: 3.2s; }
+@keyframes confetti-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(105vh) rotate(600deg); } }
+@media (max-width: 640px) {
+  .hero-duck { width: 64px; height: 64px; }
+  .hero-actions, .hero-actions .btn { width: 100%; }
+  .intro-duck { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing::after, .cloudduck, .cloudduck *, .duck-story, .hero-cloud, .screen-enter, .grid .game-card { animation: none !important; }
+  .cloudduck *, .btn, .option, .chat-quick button, .text-button { transition: none; }
+  .btn:active:not(:disabled), .chat-quick button:active, .text-button:active { transform: none; }
+  .confetti { display: none; }
+}
